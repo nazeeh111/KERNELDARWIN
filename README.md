@@ -4,7 +4,7 @@
 
 Compare kernel implementations by their paired timing samples, correctness checks and independent confirmation. The public LAB opens a recorded **CPU control**. The CUDA/Triton path requires a supported NVIDIA system and a separately collected record.
 
-[Inspect the recorded CPU comparison](https://nazeeh111.github.io/KERNELDARWIN/#overview) · [Run a CPU control](#try-the-laboratory) · [CUDA validation status](docs/validation.md) · [Methodology](docs/methodology.md) · [Releases](https://github.com/nazeeh111/KERNELDARWIN/releases)
+[Inspect the recorded CPU comparison](https://nazeeh111.github.io/KERNELDARWIN/#overview) · [Replay a CPU control](#reproduce-the-numerical-checks) · [CUDA validation status](docs/validation.md) · [Methodology](docs/methodology.md) · [Releases](https://github.com/nazeeh111/KERNELDARWIN/releases)
 
 **Recorded CPU control · softmax 128 × 1024.** The 43.5% median latency reduction compares NumPy implementations in the retained arm64 run's 40-pair confirmation. CUDA performance is unmeasured in this example.
 
@@ -70,6 +70,33 @@ python -m unittest discover -s tests -v
 ```
 
 CPU models cannot be used to choose CUDA interventions. [CLI and Python API →](docs/usage.md)
+
+## Reproduce the numerical checks
+
+A timing record has two kinds of evidence. You can regenerate the NumPy inputs
+and compare every output again. You can also recompute the decision from the
+saved timing pairs. Only a new measurement can tell you how fast this computer
+runs the workload now.
+
+After installing `.[control]` from this checkout, run a strided CPU control and
+pass the printed `record` path to `kd replay-control`. This shell example
+captures that path automatically.
+
+```sh
+record=$(kd control --family softmax --shape 19 17 --stride 2 --seed 13 \
+  --repeats 20 --store .runs/current |
+  python -c 'import json, sys; print(json.load(sys.stdin)["record"])')
+kd replay-control "$record"
+```
+
+Each of three row batches faces the same six inputs. A selected candidate also
+faces a fresh input generated from its recorded seed. In the report, inspect
+`attempts` for the actual maximum errors, `confirmation` for the held-out input
+digest when present and `recorded_pairs_reanalyzed` for the sample count. A
+matching replay can still say `no_improvement`. It takes **zero new timings**.
+
+The October archive predates these input digests. Keep its results separate
+from current controls. [How replay works and how to open older records](docs/usage.md#replay-a-cpu-control).
 
 ## Run the CUDA path
 

@@ -24,6 +24,56 @@ kd lab
 
 `regress` compares two compatible recorded baselines using an independent bootstrap interval. It checks workload, stable device identity and software environment; differences in observed device telemetry are reported. The comparison detects a repeatable difference in those records, not its cause. To investigate a revision slowdown, collect controlled runs of each implementation, inspect source/trace/layout changes, then test the targeted repair. Automatic Git bisection is not implemented. The prepared engine invokes authored templates, not arbitrary revisions.
 
+## Replay a CPU control
+
+Install this checkout with `python -m pip install '.[control]'`.
+[Run the short example](../README.md#reproduce-the-numerical-checks) or point
+`kd replay-control path/to/control.json` at a current NumPy CPU record.
+
+| Read this | What it tells you |
+| --- | --- |
+| `record_sha256` | Which exact JSON bytes the CLI consumed. Keep the original record with this report. |
+| `numerical_replay_matches` | The saved inputs regenerated and the per-case decisions and error summaries matched. Individual cases can have failed originally. See each attempt’s `correct`. |
+| `selection_method` | Requires `exhaustive_cpu_control`. Among passing discoveries the largest lower confidence limit wins. An exact tie keeps the first candidate. A missing or different method refuses replay. |
+| `attempts` | One entry per row batch, including failed and rejected candidates. A missing timing gate means that phase was never timed. |
+| `confirmation` | The selected candidate’s separate numerical check and timing decision. Null if discovery selected nobody. |
+| `recorded_pairs_reanalyzed` | All discovery and confirmation pairs used to recompute decisions. The preliminary baseline-only series is summarized separately. |
+| `status`, `winner_id` | The recorded decision after checking it again. Both an accepted winner and a reproducible negative result exit 0. |
+
+Replay executes this installation’s NumPy reference and candidate. It never
+executes text from a record or records a new time. It recomputes every paired
+bootstrap from the saved vectors, checks configuration and selection order and
+compares results to the claims, including repeated or missing attempts. The
+paired data still depend on the person and machine that collected them.
+`execution_attested` remains false. The command cannot verify device use,
+clock behavior, timings, costs, universal correctness or authorship.
+
+For a mismatch, exit 1 identifies the failing check on stderr. Keep the original
+JSON. Try the same checkout, Python, NumPy version, build and CPU as the original
+machine. A different numerical environment may change even the last bit.
+The checker refuses changed source, recipe or NumPy version. It never rewrites
+a record or relaxes a tolerance to make it fit. If the environment cannot be
+recovered, collect a new control in a different store. Use `kd validate` for the
+separate record and promotion checks, which do not rerun the numerical cases.
+
+### Earlier CPU evidence
+
+```sh
+kd show --historical-cpu evidence/cpu-2026-10-26/records/1667064a503b487eb7d34c49c451f7a5.json
+```
+
+The historical viewer requires a CPU record without the current input recipe.
+It uses the historical consistency checks and returns the record under
+`record`, with `admission: historical_cpu_only`. This route cannot promote,
+train from or export the record. It also opens pre-recipe records collected
+after the October archive. Keep their original files. A fresh control creates
+a new measurement with its own identity. See the [precision and seed errata](results.md).
+
+The CLI enforces 20–1,000 pairs per measured phase, a maximum of 100 million
+strided input elements and an aggregate maximum of 300 million such elements
+across the row-batch choices. The Python API accepts 1–64 distinct positive
+batch sizes. These are workload limits, not process memory or time quotas.
+
 ## Python API
 
 ```python

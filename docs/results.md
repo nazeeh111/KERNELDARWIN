@@ -6,6 +6,20 @@ The suite has 24 workloads: sum, softmax, layernorm and fused elementwise across
 
 The historical sum, softmax and layernorm controls used a float64-intermediate reference cast to input dtype. **Correction:** the historical fused reference used float32 arithmetic, despite the float64 label in all 18 fused attempts, including five historically accepted records. Their original JSON and measured timings are unchanged; fused reference timing and precision should be interpreted accordingly. Current fused controls use float64 intermediates; the old results are not current promotion evidence. Candidates use float32 intermediates. This declared reference distinction is one reason the CPU timings must not be marketed as GPU improvements. After warmup, each candidate receives 40 paired, randomly ordered timings. One selected candidate receives a separate fresh-input confirmation. The suite retains 20 accepted CPU-control results and four no-improvement cases. Raw samples and all candidates are in [records](../evidence/cpu-2026-10-26/records/); accepted status concerns only these CPU semantics and measurements.
 
+## How to read earlier confirmation seeds
+
+The [archived harness](../evidence/cpu-2026-10-26/historical-source/control.py.txt)
+drew fresh confirmation values from a generator already advanced by discovery.
+The field `confirmation.seed` controlled timing order and the bootstrap. Using
+it alone to draw confirmation inputs gives a different array. Discovery also
+advanced the input stream between candidates, and its reported maximum error
+excluded the full-shape case even though the pass flag included it. The
+original records and their historical decisions remain unchanged.
+
+New [CPU controls](methodology.md#cpu-inputs-and-error-reporting) record the
+generator, actual case seeds and logical input digests, share discovery inputs
+and include the full shape in the maximum. [Inspect earlier records separately](usage.md#earlier-cpu-evidence).
+
 ## Learned selection did not beat the heuristic
 
 The ridge/UCB selector was genuinely fitted on 72 observed interventions. Family holdouts keep one whole operation family out of training; shape holdouts keep the whole shape group out across families. Repeated seeds for a task cannot cross a holdout boundary. The saved final model is fitted on all controls for inspection; evaluation fits a separate model inside each fold.
