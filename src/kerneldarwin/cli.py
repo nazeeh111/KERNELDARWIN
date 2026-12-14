@@ -27,7 +27,7 @@ def positive(value):
 def parser():
     p=argparse.ArgumentParser(prog='kd',description='Evidence-first GPU performance investigations')
     p.add_argument('--version',action='version',version=__version__)
-    commands=p.add_subparsers(dest='command',required=True)
+    commands=p.add_subparsers(dest='command',required=True,metavar='COMMAND')
     commands.add_parser('doctor',help='Report GPU capability and exact missing requirements')
     for name in ('investigate','control'):
         c=commands.add_parser(name,help='Run CUDA investigation' if name=='investigate' else 'Measure actual CPU controls (not GPU results)')
@@ -44,8 +44,17 @@ def parser():
             c.add_argument('--warmup',type=positive,default=10)
             c.add_argument('--trace',action='store_true')
             c.add_argument('--model',type=Path)
-    for name in ('show','validate','promotion'):
-        c=commands.add_parser(name);c.add_argument('record',type=Path)
+    for name, explanation in (
+        ('replay-control','Rerun NumPy checks and analyze all saved pairs without retiming'),
+        ('show','Read a record or inspect historical CPU evidence'),
+        ('validate','Check record consistency and any claimed winner'),
+        ('promotion','Report current promotion eligibility for each candidate'),
+    ):
+        c=commands.add_parser(name,help=explanation,description=explanation)
+        c.add_argument('record',type=Path)
+        if name=='show':
+            c.add_argument('--historical-cpu',action='store_true',
+                           help='Read superseded CPU evidence only, outside current promotion')
     c=commands.add_parser('train',help='Train on recorded observations, with grouped held-out evaluation')
     c.add_argument('--store',type=Path,default=Path('.runs'));c.add_argument('--output',type=Path,required=True)
     c.add_argument('--device-kind',choices=['cpu','cuda'],required=True)
@@ -55,7 +64,7 @@ def parser():
     c.add_argument('record',type=Path);c.add_argument('--output',type=Path,required=True)
     c=commands.add_parser('lab',help='Serve read-only LAB on localhost')
     c.add_argument('--port',type=positive,default=8765);c.add_argument('--directory',type=Path)
-    c=commands.add_parser('_worker',help=argparse.SUPPRESS)
+    c=commands.add_parser('_worker')
     c.add_argument('spec');c.add_argument('output',type=Path)
     c.add_argument('--max-candidates',type=positive,default=6);c.add_argument('--repeats',type=positive,default=40)
     c.add_argument('--warmup',type=positive,default=10);c.add_argument('--wall-seconds',type=positive,default=180);c.add_argument('--trace',action='store_true');c.add_argument('--model',type=Path)
@@ -117,6 +126,19 @@ def main(argv=None):
         if args.command=='doctor':
             from .gpu import doctor
             dump(doctor());return 0
+        if args.command=='replay-control':
+            from .cpu_replay import replay_file
+            dump(replay_file(args.record))
+            return 0
+        if args.command=='show' and args.historical_cpu:
+            from ._historical_validation import validate_record as historical_check
+            record=read_record_file(args.record,validator=historical_check)
+            if (record['evidence_kind']!='cpu_control' or record['provenance'].get('gpu_execution') is not False
+                    or 'cpu_protocol' in record['provenance']):
+                raise ValueError('Expected a superseded NumPy CPU control without a replay recipe')
+            dump({'admission':'historical_cpu_only','current_promotion_checked':False,
+                  'numerical_replay_performed':False,'execution_attested':False,'record':record})
+            return 0
         if args.command in ('show','validate','promotion'):
             record=read_record(args.record)
             if args.command=='promotion':
