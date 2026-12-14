@@ -100,6 +100,22 @@ class ReplayTests(unittest.TestCase):
                 self.assertEqual(result["confirmation"] is not None, selected)
                 self.assertEqual(result["status"], "accepted" if selected else "no_improvement")
 
+    def test_selection_method_is_required_for_positive_and_negative_results(self):
+        for selected in (True, False):
+            record = self.run_fixture(improvement=selected)
+            record["selection"]["note"] = "Human explanation only"
+            self.assertEqual(replay_control(record)["selection_method"], "exhaustive_cpu_control")
+            for selection in (None, {}, {"method": "first_passing"}, {"method": True}):
+                changed = copy.deepcopy(record)
+                if selection is None:
+                    del changed["selection"]
+                else:
+                    changed["selection"] = selection
+                with self.subTest(selected=selected, selection=selection), patch.object(control, "_draw") as draw:
+                    with self.assertRaisesRegex(ValueError, "selection method"):
+                        replay_control(changed)
+                    draw.assert_not_called()
+
     def test_replay_rejects_changed_cases_and_negative_claims(self):
         saved = self.run_fixture(improvement=False)
         for change in ("digest", "seed", "omitted", "tolerance", "runtime", "status", "ratio", "samples", "source"):

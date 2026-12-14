@@ -34,6 +34,7 @@ Install this checkout with `python -m pip install '.[control]'`.
 | --- | --- |
 | `record_sha256` | Which exact JSON bytes the CLI consumed. Keep the original record with this report. |
 | `numerical_replay_matches` | The saved inputs regenerated and the per-case decisions and error summaries matched. Individual cases can have failed originally. See each attempt’s `correct`. |
+| `selection_method` | Requires `exhaustive_cpu_control`. Among passing discoveries the largest lower confidence limit wins. An exact tie keeps the first candidate. A missing or different method refuses replay. |
 | `attempts` | One entry per row batch, including failed and rejected candidates. A missing timing gate means that phase was never timed. |
 | `confirmation` | The selected candidate’s separate numerical check and timing decision. Null if discovery selected nobody. |
 | `recorded_pairs_reanalyzed` | All discovery and confirmation pairs used to recompute decisions. The preliminary baseline-only series is summarized separately. |

@@ -46,6 +46,9 @@ def _replay(record):
     saved = provenance.get("cpu_protocol")
     if not isinstance(saved, dict) or saved.get("version") != 1:
         raise ValueError("No supported input recipe. Inspect older CPU evidence with kd show --historical-cpu")
+    selection = record.get("selection")
+    if not isinstance(selection, dict) or selection.get("method") != "exhaustive_cpu_control":
+        raise ValueError("CPU selection method must be exhaustive_cpu_control")
     validate_record(record)
     spec = WorkloadSpec.from_dict(record["workload"])
     batches, repeats = saved["batches"], saved["repeats"]
@@ -120,6 +123,7 @@ def _replay(record):
     _same(record["status"], "accepted" if winner else "no_improvement", "Run status")
     return {
         "id": record["id"], "evidence_kind": "cpu_control", "numerical_replay_matches": True,
+        "selection_method": selection["method"],
         "attempts": attempts, "confirmation": holdout, "status": record["status"], "winner_id": winner,
         "recorded_pairs_reanalyzed": pairs, "new_timings": 0, "execution_attested": False,
         "scope": "Current NumPy cases and decisions from saved pairs. No verification of timing collection or GPU performance.",
